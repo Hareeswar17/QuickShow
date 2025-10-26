@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { dummyBookingData } from '../assets/assets'
-import Loading from '../components/loading'
+import Loading from '../components/Loading'
 import isoTimeFormat from '../lib/isoTimeFormat'
 import { dateFormat } from '../lib/dateFormat'
 

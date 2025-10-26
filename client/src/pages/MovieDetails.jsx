@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { dummyDateTimeData, dummyShowsData } from '../assets/assets'
 import { Heart, PlayCircle, Star } from 'lucide-react'
 import DateSelect from '../components/DateSelect'
-import Loading from '../components/loading'
+import Loading from '../components/Loading'
 import MovieCard from '../components/MovieCard'
 const MovieDetails = () => {
   const navigate = useNavigate()
