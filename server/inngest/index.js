@@ -19,18 +19,28 @@ const syncUserCreation = inngest.createFunction(
 )
 
 const syncUserDeletion = inngest.createFunction(
-    {id: 'delete-user-with-clerk'},
-    { event: 'clerk/user.created' },
+    { id: 'delete-user-with-clerk' },
+    { event: 'clerk/user.deleted' },
     async ({ event })=>{
-        const {id, first__name, last_name, email_addresses, image_url} = event.data
-        const userData = {
-            _id: id,
-            email: email_addresses[0].email_address,
-            name: first_name + ' ' + last_name,
-            image: image_url
-        }
-        await User.create(userData)
+        const {id} = event.data
+        await User.findByIdAndDelete(id)
     }
 )
 
-export const functions = [syncUserCreation];
+const syncUserUpdation = inngest.createFunction(
+    { id: 'update-user-from-clerk' },
+    { event: 'clerk/clerk.updated' },
+    async ({event})=>{
+        const {id, first_name, last_name, email_addresses, image_url} = event.data
+        const updatedData = {
+            _id: id,
+            name: first_name + ' ' + last_name,
+            email: email_addresses[0].email_address,
+            image: image_url
+        }
+
+        await User.findByIdAndUpdate(id, updatedData)
+    }
+)
+
+export const functions = [syncUserCreation,syncUserDeletion,syncUserUpdation];
