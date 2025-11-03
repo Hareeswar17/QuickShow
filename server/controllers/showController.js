@@ -8,7 +8,6 @@ export const getNowPlayingMovies = async (req, res)=>{
         const { data } = await axios.get('https://api.themoviedb.org/3/movie/now_playing', {
             headers: {Authorization : `Bearer ${process.env.TMBD_API_KEY}`}
         })
-
         const movies = data.results;
         res.json({success: true, movies: movies})
     } catch (error) {
@@ -77,25 +76,45 @@ export const addShow = async (req, res)=>{
         res.json({success: false, message: error.message});
     }
 }
-
+// fetching shows that are available from that date onwards 
 export const getShows = async (req,res) =>{
     try {
-        const shows = await Show.find({showDateTime: {$gte: new Date()}}).populate('movie'.sort({ showDateTime: 1 }));
-        const uniqueShows = new Set(shows.map(show => show.movie))
-        res.json({success: true, shows: Array.from(uniqueShows)})
+        const shows = await Show.find({showDateTime: {$gte: new Date()}}).populate('movie').sort({ showDateTime: 1 });
+        const uniqueMovies = new Map();
+        // Group shows by movie to get unique movies with their show details
+        shows.forEach(show => {
+            if (show.movie && !uniqueMovies.has(show.movie._id)) {
+                uniqueMovies.set(show.movie._id, {
+                    ...show.movie.toObject(),
+                    hasShows: true,
+                    nextShow: show.showDateTime
+                });
+            }
+        });
+        
+        res.json({success: true, shows: Array.from(uniqueMovies.values())})
     } catch (error) {
         console.error(error);
         res.json({ success: false, message: error.message });
-        
     }
 }
-
+// fetching a single show from database 
 export const getShow = async (req, res) =>{
     try {
         const {movieId} = req.params;
         const shows = await Show.find({movie: movieId, showDateTime: { $gte: new Date() }})
-        const movie = await Movie.findById()
+        const movie = await Movie.findById(movieId);
+        const dateTime = {};
+        shows.forEach((show) => {
+            const date = show.showDateTime.toISOString().split("T")[0];
+            if(!dateTime[date]){
+                dateTime[date] = []
+            }
+            dateTime[date].push({ time: show.showDateTime, showId: show._id })
+        })
+        res.json({success: true, movie, dateTime})
     } catch (error) {
-        
+        console.error(error);
+        res.json({ success: false, message: error.message });
     }
 }
