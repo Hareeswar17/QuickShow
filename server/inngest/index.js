@@ -29,7 +29,7 @@ const syncUserDeletion = inngest.createFunction(
 
 const syncUserUpdation = inngest.createFunction(
     { id: 'update-user-from-clerk' },
-    { event: 'clerk/clerk.updated' },
+    { event: 'clerk/user.updated' },
     async ({event})=>{
         const {id, first_name, last_name, email_addresses, image_url} = event.data
         const updatedData = {
