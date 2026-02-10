@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const showSchema = mongoose.Schema(
+const showSchema = new mongoose.Schema(
     {
         movie: {type: String, required: true, ref: 'Movie'},
         showDateTime: {type: Date, required: true},
