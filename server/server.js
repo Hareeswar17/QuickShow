@@ -8,6 +8,7 @@ import { inngest, functions } from "./inngest/index.js";
 import showRouter from './routes/showRoutes.js';
 import bookingRouter from './routes/bookingRoutes.js';
 import adminRoute from './routes/adminRoutes.js';
+import userRoute from './routes/userRoutes.js';
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -23,6 +24,7 @@ app.use('/api/inngest', serve({ client: inngest, functions }));
 app.use('/api/show', showRouter);
 app.use('/api/booking', bookingRouter);
 app.use('/api/admin', adminRoute);
+app.use('/api/user', userRoute);
 
 
 app.listen(port, () => console.log(`Server is listening at http://localhost:${port}`));
