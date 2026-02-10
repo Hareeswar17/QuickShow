@@ -68,6 +68,7 @@ export const addShow = async (req, res)=>{
             })
         });
         if(showsToCreate.length > 0){
+            // Add to database
             await Show.insertMany(showsToCreate);
         }
         res.json({success: true, message: 'Show added successfully.'});
