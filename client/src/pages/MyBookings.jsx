@@ -1,47 +1,284 @@
-import React, { useEffect, useState } from 'react'
-import { dummyBookingData } from '../assets/assets'
-import Loading from '../components/Loading'
-import isoTimeFormat from '../lib/isoTimeFormat'
-import { dateFormat } from '../lib/dateFormat'
+import React, { useEffect, useState } from "react";
+import { dummyBookingData } from "../assets/assets";
+import Loading from "../components/Loading";
+import { dateFormat } from "../lib/dateFormat";
+import {
+  Ticket,
+  Clock,
+  MapPin,
+  Calendar,
+  User,
+  Download,
+  QrCode,
+  ChevronDown,
+} from "lucide-react";
 
 const MyBookings = () => {
-  const currency = import.meta.env.VITE_CURRENCY
-  const [bookings, setBookings] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
+  const currency = import.meta.env.VITE_CURRENCY || "$";
+  const [bookings, setBookings] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [filter, setFilter] = useState("all"); // 'all', 'upcoming', 'past'
+  const [expandedTicket, setExpandedTicket] = useState(null);
 
-  const getMyBookings = async ()=>{
-    setBookings(dummyBookingData)
-    setIsLoading(false)
-  }
+  const getMyBookings = async () => {
+    setBookings(dummyBookingData);
+    setIsLoading(false);
+  };
 
-  useEffect(()=>{
-    getMyBookings()
-  },[])
-  return !isLoading ? (<div className='relative px-6 md:px-16 lg:px-40 pt-30 md:pt-30 min-h-[80vh]' >
-    <h1 className='text-lg font-semibold md-4'>My Bookings</h1>
-    {bookings.map((item,index)=>(
-      <div key={index} className='flex flex-col md:flex-row justify-between bg-primary/8 border border-primary/20 rounded-lg mt-4 p-2 max-w-3xl'>
-        <div className='flex flex-col md:flex-row' >
-          <img src={item.show.movie.poster_path} alt="" className='md:max-w-45 aspect-video h-auto object-cover object-bottom rounded' />
-          <div className='flex flex-col p-4' >
-            <p className='text-lg font-semibold'>{item.show.movie.title}</p>
-            <p className='text-gray-400 text-sm'>{item.show.movie.runtime} Min</p>
-            <p className='text-gray-400 text-sm mt-auto' >{dateFormat(item.show.showDateTime)}</p>
+  useEffect(() => {
+    getMyBookings();
+  }, []);
+
+  const toggleTicket = (index) => {
+    setExpandedTicket(expandedTicket === index ? null : index);
+  };
+
+  return !isLoading ? (
+    <div className="min-h-screen pt-24 pb-20 px-6 md:px-12 lg:px-24">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="mb-10">
+          <h1 className="text-3xl md:text-4xl font-bold mb-3">My Tickets</h1>
+          <p className="text-zinc-400">Manage and view your movie bookings</p>
+        </div>
+
+        {/* Filter Tabs */}
+        <div className="flex items-center gap-2 mb-8 overflow-x-auto no-scrollbar pb-2">
+          <FilterTab
+            label="All Bookings"
+            active={filter === "all"}
+            onClick={() => setFilter("all")}
+            count={bookings.length}
+          />
+          <FilterTab
+            label="Upcoming"
+            active={filter === "upcoming"}
+            onClick={() => setFilter("upcoming")}
+            count={bookings.length}
+          />
+          <FilterTab
+            label="Past Shows"
+            active={filter === "past"}
+            onClick={() => setFilter("past")}
+            count={0}
+          />
+        </div>
+
+        {bookings.length > 0 ? (
+          <div className="space-y-6">
+            {bookings.map((item, index) => (
+              <TicketCard
+                key={index}
+                booking={item}
+                currency={currency}
+                isExpanded={expandedTicket === index}
+                onToggle={() => toggleTicket(index)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState />
+        )}
+      </div>
+    </div>
+  ) : (
+    <Loading />
+  );
+};
+
+// Filter Tab Component
+const FilterTab = ({ label, active, onClick, count }) => (
+  <button
+    onClick={onClick}
+    className={`px-5 py-2.5 rounded-lg font-medium text-sm whitespace-nowrap transition-all ${
+      active
+        ? "bg-primary text-white shadow-lg"
+        : "bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white border border-zinc-800"
+    }`}
+  >
+    {label} {count > 0 && `(${count})`}
+  </button>
+);
+
+// Ticket Card Component
+const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
+  const { show, bookedSeats, amount, isPaid } = booking;
+
+  return (
+    <div className="relative overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-900/50 rounded-2xl border border-zinc-800 hover:border-zinc-700 transition-all group">
+      {/* Ticket Perforation Effect - Top */}
+      <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-zinc-700 to-transparent"></div>
+
+      <div className="flex flex-col lg:flex-row">
+        {/* Left Section - Movie Info */}
+        <div className="flex-1 p-6 lg:p-8">
+          <div className="flex gap-6">
+            {/* Poster */}
+            <div className="relative flex-shrink-0">
+              <img
+                src={show.movie.poster_path}
+                alt={show.movie.title}
+                className="w-28 h-40 object-cover rounded-lg shadow-xl ring-2 ring-zinc-800"
+              />
+              {isPaid && (
+                <div className="absolute -top-2 -right-2 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full shadow-lg">
+                  PAID
+                </div>
+              )}
+            </div>
+
+            {/* Movie Details */}
+            <div className="flex flex-col justify-between flex-1 min-w-0">
+              <div>
+                <h3 className="text-2xl font-bold mb-2 text-white truncate">
+                  {show.movie.title}
+                </h3>
+                <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-400 mb-4">
+                  <span className="px-2.5 py-1 bg-zinc-800 rounded-md">
+                    English
+                  </span>
+                  <span className="px-2.5 py-1 bg-zinc-800 rounded-md">
+                    {show.movie.runtime} min
+                  </span>
+                  <span className="px-2.5 py-1 bg-primary/20 text-primary rounded-md font-medium">
+                    {show.movie.genres?.[0]?.name || "Action"}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5 text-zinc-300">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium">
+                      {dateFormat(show.showDateTime)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-zinc-300">
+                    <MapPin className="w-4 h-4 text-primary" />
+                    <span className="text-sm">Cinema Hall 1, Screen 3</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-zinc-300">
+                    <User className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium">
+                      Seats: {bookedSeats.join(", ")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div className='flex flex-col md:items-end md:text-right justify-between p-4' >
-          <div className='flex items-center gap-4' >
-            <p className='text-2xl font-semibold mb-3' >{currency}{item.amount}</p>
-            {!item.isPaid && <button className='bg-primary px-4 py-1.5 mb-3 text-sm rounded-full font-medium cursor-pointer' >Pay Now</button>}
-          </div>
-          <div className='text-sm'>
-            <p><span className='text-gray-400'>Total Tickets:</span>{item.bookedSeats.length}</p>
-            <p><span className='text-gray-400'>Seat Number:</span>{item.bookedSeats.join(", ")}</p>
+
+        {/* Vertical Perforation Line */}
+        <div className="hidden lg:block relative w-px">
+          <div className="absolute inset-y-0 w-full bg-gradient-to-b from-transparent via-zinc-700 to-transparent"></div>
+          {/* Perforation circles */}
+          <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 bg-black rounded-full border border-zinc-700"></div>
+        </div>
+
+        {/* Right Section - Booking Info */}
+        <div className="lg:w-72 bg-zinc-900/80 p-6 lg:p-8 border-t lg:border-t-0 lg:border-l border-zinc-800/50">
+          <div className="flex flex-col h-full justify-between">
+            {/* Amount Section */}
+            <div className="text-center pb-6 border-b border-zinc-800">
+              <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">
+                Total Amount
+              </p>
+              <p className="text-4xl font-bold text-white mb-3">
+                {currency}
+                {amount}
+              </p>
+              <p className="text-xs text-zinc-400">
+                {bookedSeats.length} Ticket{bookedSeats.length > 1 ? "s" : ""}
+              </p>
+            </div>
+
+            {/* QR Code Placeholder */}
+            <div className="py-6 flex justify-center">
+              <div className="w-32 h-32 bg-white rounded-lg flex items-center justify-center">
+                <QrCode className="w-20 h-20 text-zinc-900" />
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-2">
+              {!isPaid ? (
+                <button className="w-full bg-primary hover:bg-primary-dull text-white py-3 rounded-lg font-medium transition-all shadow-lg hover:shadow-primary/25">
+                  Complete Payment
+                </button>
+              ) : (
+                <button className="w-full bg-zinc-800 hover:bg-zinc-700 text-white py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2 border border-zinc-700">
+                  <Download className="w-4 h-4" />
+                  Download Ticket
+                </button>
+              )}
+
+              <button
+                onClick={onToggle}
+                className="w-full bg-zinc-800/50 hover:bg-zinc-800 text-zinc-300 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2"
+              >
+                {isExpanded ? "Show Less" : "View Details"}
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    ))}
-  </div>) : <Loading />
-}
 
-export default MyBookings
+      {/* Expanded Details */}
+      {isExpanded && (
+        <div className="px-6 lg:px-8 pb-6 pt-2 border-t border-zinc-800 bg-zinc-900/50">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <InfoItem label="Booking ID" value="#BK123456789" />
+            <InfoItem
+              label="Booking Date"
+              value={new Date().toLocaleDateString()}
+            />
+            <InfoItem
+              label="Payment Status"
+              value={isPaid ? "Completed" : "Pending"}
+              status={isPaid}
+            />
+            <InfoItem label="Theater" value="QuickShow Cinemas" />
+            <InfoItem label="Screen" value="Screen 3" />
+            <InfoItem label="Food & Beverage" value="Not Added" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Info Item Component
+const InfoItem = ({ label, value, status }) => (
+  <div>
+    <p className="text-zinc-500 text-xs mb-1">{label}</p>
+    <p
+      className={`font-medium ${status !== undefined ? (status ? "text-green-400" : "text-yellow-400") : "text-zinc-300"}`}
+    >
+      {value}
+    </p>
+  </div>
+);
+
+// Empty State Component
+const EmptyState = () => (
+  <div className="flex flex-col items-center justify-center py-20 px-6 text-center bg-zinc-900/30 rounded-2xl border border-zinc-800">
+    <div className="w-20 h-20 bg-zinc-800 rounded-full flex items-center justify-center mb-6">
+      <Ticket className="w-10 h-10 text-zinc-600" />
+    </div>
+    <h2 className="text-2xl font-bold text-white mb-2">No bookings yet</h2>
+    <p className="text-zinc-400 mb-6 max-w-md">
+      Start booking your favorite movies and your tickets will appear here
+    </p>
+    <a
+      href="/movies"
+      className="px-6 py-3 bg-primary hover:bg-primary-dull text-white font-medium rounded-lg transition-all shadow-lg hover:shadow-primary/25"
+    >
+      Browse Movies
+    </a>
+  </div>
+);
+
+export default MyBookings;

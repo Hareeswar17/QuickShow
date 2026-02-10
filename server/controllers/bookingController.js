@@ -1,5 +1,5 @@
-import Booking from "../models/Bookings";
-import Show from "../models/Show";
+import Booking from "../models/Bookings.js";
+import Show from "../models/Show.js";
 
 // function to check seat availabality
 const checkSeatsAvailability = async (showId, selectedSeats) => {
@@ -58,7 +58,7 @@ export const getOccupiedSeats = async(req,res) => {
         const {showId} = req.params();
         const {showDetails} = Show.findById(showId);
         const {occupiedSeats} = Objects.keys(showDetails.occupiedSeats);
-        
+
         res.json({success: true, occupiedSeats});
     } catch (error) {
         console.log(error.message);

@@ -1,103 +1,192 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { assets, dummyDateTimeData, dummyShowsData } from '../assets/assets'
-import Loading from '../components/loading'
-import { ArrowRightIcon, Clock } from 'lucide-react'
-import isoTimeFormat from '../lib/isoTimeFormat'
-import toast from 'react-hot-toast'
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { assets, dummyDateTimeData, dummyShowsData } from "../assets/assets";
+import Loading from "../components/Loading";
+import { ArrowRight, Clock } from "lucide-react";
+import isoTimeFormat from "../lib/isoTimeFormat";
+import toast from "react-hot-toast";
 
 const SeatLayout = () => {
-  const groupRows = [["A","B"],["C","D"],["E","F"],["G","H"],["I","J"]]
-  const { id, date } = useParams()
-  const [selectedSeats, setSelectedSeats] = useState([])
-  const [selectedTime, setSelectedTime] = useState(null)
-  const [show, setShow] = useState(null)
-  const navigate = useNavigate()
+  const groupRows = [
+    ["A", "B"],
+    ["C", "D"],
+    ["E", "F"],
+    ["G", "H"],
+    ["I", "J"],
+  ];
+  const { id, date } = useParams();
+  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [selectedTime, setSelectedTime] = useState(null);
+  const [show, setShow] = useState(null);
+  const navigate = useNavigate();
 
-  const getShow = async ()=> {
-    const show = dummyShowsData.find(show => show._id === id)
-    if(show){
+  const getShow = async () => {
+    const show = dummyShowsData.find((show) => show._id === id);
+    if (show) {
       setShow({
         movie: show,
-        dateTime: dummyDateTimeData
-      })
+        dateTime: dummyDateTimeData,
+      });
     }
-  }
+  };
 
   const handleSeatClick = (seatId) => {
-    if(!selectedTime){
-      return toast("Please select time first")
+    if (!selectedTime) {
+      return toast.error("Please select time first");
     }
-    if(!selectedSeats.includes(seatId) && selectedSeats.length > 4){
-      return toast("You can only select 5 seats")
+    if (!selectedSeats.includes(seatId) && selectedSeats.length >= 5) {
+      return toast.error("You can only select 5 seats");
     }
-    setSelectedSeats(prev => prev.includes(seatId) ? prev.filter(seat => seat !== seatId) : [...prev, seatId])
-  }
+    setSelectedSeats((prev) =>
+      prev.includes(seatId)
+        ? prev.filter((seat) => seat !== seatId)
+        : [...prev, seatId],
+    );
+  };
 
-  const renderSeats = (row, count = 9)=>(
+  const renderSeats = (row, count = 9) => (
     <div className="flex gap-2 mt-2" key={row}>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {Array.from({ length: count }, (_, i) => {
-          const seatId = `${row}${i+1}`;
+          const seatId = `${row}${i + 1}`;
+          const isSelected = selectedSeats.includes(seatId);
+
           return (
-            <button key={seatId} onClick={() => handleSeatClick(seatId)} className={`h-8 w-8 rounded border border-primary/6- cursor-pointer ${selectedSeats.includes(seatId) && "bg-primary text-white"}`} >
+            <button
+              key={seatId}
+              onClick={() => handleSeatClick(seatId)}
+              className={`h-9 w-9 text-xs font-medium rounded-lg border-2 transition-all ${
+                isSelected
+                  ? "bg-primary border-primary text-white shadow-lg scale-110"
+                  : "border-zinc-700 hover:border-primary hover:bg-zinc-800 text-zinc-400"
+              }`}
+            >
               {seatId}
             </button>
           );
         })}
       </div>
     </div>
-  )
-  useEffect(()=>{
-    getShow()
-  },[])
+  );
+
+  useEffect(() => {
+    getShow();
+  }, []);
 
   return show ? (
-    <div className="flex flex-col md:flex-row px-6 md:px-16 lg:px-40 py-30">
-      {/* Available timings */}
-      <div className="w-60 bg-primary/10 border border-primary/20 rounded-lg py-10 h-max md:sticky md:top-30">
-        <p className="text-lg font-semibold px-6">Available Timings</p>
-        <div className="mt-5 space-y-1">
-          {show.dateTime[date].map((item) => (
-            <div
-              key={item.time}
-              onClick={() => setSelectedTime(item)}
-              className={`flex items-center gap-2 px-6 py-2 w-max rounded-r-md cursor-pointer transition ${
-                selectedTime?.time === item.time
-                  ? "bg-primary text-white"
-                  : "hover:bg-primary/20"
-              }`}
-            >
-              <Clock className="w-4 h-4" />
-              <p className="text-sm">{isoTimeFormat(item.time)}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      {/* Seats Layout */}
-      <div className="relative flex-1 flex flex-col items-center max-md:mt-16">
-        <h1 className="text-2xl font-semibold mb-4">Select Your Seat</h1>
-        <img src={assets.screenImage} alt="screen" />
-        <p className="text-gray-400 text-sm mb-6">SCREEN SIDE</p>
-        <div className="flex flex-col items-center mt-10 text-xs text-gray-300">
-          <div className="grid grid-cols-2 md:grid-cols-1 gap-8 md:gap-2 mb-6">
-            {groupRows[0].map((row) => renderSeats(row))}
-          </div>
-          <div className="grid grid-cols-2 gap-11">
-            {groupRows.slice(1).map((group, idx) => (
-              <div key={idx}>{group.map((row) => renderSeats(row))}</div>
+    <div className="min-h-screen pt-24 pb-20 px-6 md:px-12 lg:px-24">
+      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8">
+        {/* Available Timings Sidebar */}
+        <div className="lg:w-72 bg-zinc-900 border border-zinc-800 rounded-xl p-6 h-max lg:sticky lg:top-24">
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-primary" />
+            Show Timings
+          </h2>
+
+          <div className="space-y-2">
+            {show.dateTime[date]?.map((item) => (
+              <button
+                key={item.time}
+                onClick={() => setSelectedTime(item)}
+                className={`flex items-center gap-3 px-4 py-3 w-full rounded-lg text-sm font-medium transition-all ${
+                  selectedTime?.time === item.time
+                    ? "bg-primary text-white shadow-lg"
+                    : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
+                }`}
+              >
+                <Clock className="w-4 h-4" />
+                <span>{isoTimeFormat(item.time)}</span>
+              </button>
             ))}
           </div>
+
+          {/* Booking Summary */}
+          {selectedSeats.length > 0 && (
+            <div className="mt-6 p-4 bg-zinc-800 rounded-lg border border-zinc-700">
+              <h3 className="text-sm font-semibold mb-2">Selected Seats</h3>
+              <div className="flex flex-wrap gap-2">
+                {selectedSeats.map((seat) => (
+                  <span
+                    key={seat}
+                    className="px-2 py-1 bg-primary text-white text-xs rounded-md"
+                  >
+                    {seat}
+                  </span>
+                ))}
+              </div>
+              <p className="text-sm text-zinc-400 mt-3">
+                Total:{" "}
+                <span className="text-white font-semibold">
+                  {selectedSeats.length} seat(s)
+                </span>
+              </p>
+            </div>
+          )}
         </div>
-        <button onClick={()=> navigate('/my-bookings')} className='flex items-center gap-1 mt-20 px-10 py-3 text-sm bg-primary hover:bg-primary-dull transition rounded-full font-medium cursor-pointer active:scale-95' >
-          Proceed to Checkout
-          <ArrowRightIcon strokeWidth={3} className='w-4 h-4'/>
-        </button>
+
+        {/* Seats Layout */}
+        <div className="flex-1 flex flex-col items-center">
+          <div className="mb-8 text-center">
+            <h1 className="text-3xl font-bold mb-2">Select Your Seats</h1>
+            <p className="text-sm text-zinc-400">
+              Choose up to 5 seats for your movie
+            </p>
+          </div>
+
+          {/* Screen */}
+          <div className="mb-12">
+            <img
+              src={assets.screenImage}
+              alt="Cinema Screen"
+              className="mx-auto"
+            />
+            <p className="text-center text-zinc-500 text-xs mt-2 tracking-widest">
+              CINEMA SCREEN
+            </p>
+          </div>
+
+          {/* Seat Map */}
+          <div className="flex flex-col items-center text-xs text-zinc-300">
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-8 md:gap-3 mb-6">
+              {groupRows[0].map((row) => renderSeats(row))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-12 md:gap-16">
+              {groupRows.slice(1).map((group, idx) => (
+                <div key={idx} className="space-y-3">
+                  {group.map((row) => renderSeats(row))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Legend */}
+          <div className="flex items-center justify-center gap-6 mt-12 text-sm">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-6 border-2 border-zinc-700 rounded-lg"></div>
+              <span className="text-zinc-400">Available</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-6 bg-primary border-2 border-primary rounded-lg"></div>
+              <span className="text-zinc-400">Selected</span>
+            </div>
+          </div>
+
+          {/* Proceed Button */}
+          <button
+            onClick={() => navigate("/my-bookings")}
+            disabled={selectedSeats.length === 0 || !selectedTime}
+            className="flex items-center gap-2 mt-12 px-8 py-3.5 bg-primary hover:bg-primary-dull disabled:bg-zinc-700 disabled:cursor-not-allowed text-white font-medium rounded-lg shadow-lg hover:shadow-primary/25 transition-all disabled:opacity-50"
+          >
+            Proceed to Checkout
+            <ArrowRight strokeWidth={2.5} className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </div>
   ) : (
     <Loading />
   );
-}
+};
 
-export default SeatLayout
+export default SeatLayout;

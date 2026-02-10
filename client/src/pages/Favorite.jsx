@@ -1,21 +1,34 @@
-import React from 'react'
-import { dummyShowsData } from '../assets/assets'
-import MovieCard from '../components/MovieCard'
+import React from "react";
+import { dummyShowsData } from "../assets/assets";
+import MovieCard from "../components/MovieCard";
+import { Heart } from "lucide-react";
+
 const Favorite = () => {
   return dummyShowsData.length > 0 ? (
-    <div className='relative my-40 mb-60 px-6 md:px-16 lg:px-40 xl:px-44 overflow-hidden min-h-[80vh]' >
-      <h1 className='text-lg font-medium my-4' >Your favourites</h1>
-      <div className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 gap-6' >
-        {dummyShowsData.map((movie)=> (
-          <MovieCard movie={movie} key={movie}/>
-        ))}
+    <div className="min-h-screen pt-24 pb-20 px-5 md:px-12 lg:px-24">
+      <div className="max-w-[1600px] mx-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl md:text-4xl font-bold mb-2 flex items-center gap-3">
+            <Heart className="w-8 h-8 text-primary fill-primary" />
+            Your Favorites
+          </h1>
+          <p className="text-zinc-400">Movies you've saved for later</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {dummyShowsData.map((movie, index) => (
+            <MovieCard movie={movie} key={movie._id || index} />
+          ))}
+        </div>
       </div>
     </div>
   ) : (
-    <div className='flex flex-col items-center justify-center h-screen' >
-      <h1 className='text-3xl font-bold text-center' >No movies available</h1>
+    <div className="flex flex-col items-center justify-center h-screen gap-4">
+      <Heart className="w-16 h-16 text-zinc-600" />
+      <h1 className="text-2xl font-semibold text-zinc-400">No favorites yet</h1>
+      <p className="text-zinc-500">Start adding movies to your favorites</p>
     </div>
-  )
-}
+  );
+};
 
-export default Favorite
+export default Favorite;

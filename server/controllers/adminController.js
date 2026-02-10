@@ -1,5 +1,5 @@
-import Booking from "../models/Bookings";
-import Show from "../models/Show";
+import Booking from "../models/Bookings.js";
+import Show from "../models/Show.js";
 
 // function to check is user Admin or not
 export const isAdmin = async (req, res) => {

@@ -1,25 +1,59 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Star } from 'lucide-react'
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import { Star } from "lucide-react";
 
-const MovieCard = ({movie}) => {
-  const navigate = useNavigate()
+const MovieCard = ({ movie }) => {
+  const navigate = useNavigate();
+
   return (
-    <div className='flex flex-col justify-between p-3 bg-gray-800 rounded-2xl hover:-translate-y-1 transition duration-300 w-full' >
-      <img onClick={()=> {navigate(`/movies/${movie._id}`); scrollTo(0,0)}} src={movie.backdrop_path} alt="" className='rounded-lg h-52 w-full object-cover object-right-bottom cursor-pointer' />
-      <p className='font-semibold mt-2 truncate' >{movie.title}</p>
-      <p className='text-sm text-gray-400 mt-2' >
-        {new Date(movie.release_date).getFullYear()} | {movie.genres.slice(0,2).map(genre => genre.name).join(" | ")} | {movie.runtime} min
-      </p>
-      <div className='flex items-center justify-between mt-4 pb-3' >
-        <button onClick={()=> {navigate(`/movies/${movie._id}`); scrollTo(0,0)}} className='px-4 py-2 text-xs bg-primary hover:bg-primary-dull transition rounded-full font-medium cursor-pointer'>Buy Tickets</button>
-        <p className='flex items-center gap-1 text-sm text-gray-400 mt-1 pr-1' >
-          <Star className='w-4 h-4 text-primary fill-primary' />
-          {movie.vote_average.toFixed(1)}
+    <div className="group flex flex-col bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-700 hover:shadow-xl hover:shadow-black/50 transition-all duration-300 w-full cursor-pointer">
+      {/* Movie Poster */}
+      <div className="relative overflow-hidden aspect-[16/10]">
+        <img
+          onClick={() => {
+            navigate(`/movies/${movie._id}`);
+            scrollTo(0, 0);
+          }}
+          src={movie.backdrop_path}
+          alt={movie.title}
+          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+        />
+        {/* Rating Badge */}
+        <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 bg-black/80 backdrop-blur-sm rounded-lg text-sm font-medium">
+          <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
+          <span className="text-white">{movie.vote_average.toFixed(1)}</span>
+        </div>
+      </div>
+
+      {/* Movie Info */}
+      <div className="p-4 flex flex-col gap-2 flex-grow">
+        <h3 className="font-semibold text-base text-white truncate group-hover:text-primary transition">
+          {movie.title}
+        </h3>
+
+        <p className="text-xs text-zinc-400">
+          {new Date(movie.release_date).getFullYear()} •{" "}
+          {movie.genres
+            .slice(0, 2)
+            .map((genre) => genre.name)
+            .join(", ")}{" "}
+          • {movie.runtime}m
         </p>
+
+        {/* Action Button */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/movies/${movie._id}`);
+            scrollTo(0, 0);
+          }}
+          className="mt-3 w-full px-4 py-2.5 text-sm bg-primary hover:bg-primary-dull text-white font-medium rounded-lg shadow-md hover:shadow-lg transition-all"
+        >
+          Book Tickets
+        </button>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default MovieCard
+export default MovieCard;

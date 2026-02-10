@@ -1,40 +1,85 @@
-import React from 'react'
-import { assets } from '../assets/assets'
+import React from "react";
+import { assets } from "../assets/assets";
+
 const Footer = () => {
   return (
-    <footer className="px-6 md:px-16 lg:px-36 mt-40 w-full text-gray-300">
-            <div className="flex flex-col md:flex-row justify-between w-full gap-10 border-b border-gray-500 pb-10">
-                <div className="md:max-w-96">
-                    <img alt="QuickShow Logo" className="h-11" src={assets.logo} />
-                    <p className="mt-6 text-sm">
-                        Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
-                    </p>
-                    <div className="flex items-center gap-2 mt-4">
-                        <img src={assets.googlePlay} alt="google play" className="h-10 w-auto border border-white rounded" />
-                        <img src={assets.appStore} alt="app store" className="h-10 w-auto border border-white rounded" />
-                    </div>
-                </div>
-                <div className="flex-1 flex items-start md:justify-end gap-20 md:gap-40">
-                    <div>
-                        <h2 className="font-semibold mb-5">Company</h2>
-                        <ul className="text-sm space-y-2">
-                            <li><a href="#">Home</a></li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h2 className="font-semibold mb-5">Get in touch</h2>
-                        <div className="text-sm space-y-2">
-                            <p>+1-234-567-890</p>
-                            <p>contact@example.com</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <p className="pt-4 text-center text-sm pb-5">
-                Copyright {new Date().getFullYear()} © <a href="/">QuickShow</a>. All Right Reserved.
+    <footer className="px-6 md:px-12 lg:px-24 mt-32 w-full text-zinc-300 border-t border-zinc-800">
+      <div className="max-w-[1600px] mx-auto pt-16 pb-8">
+        <div className="flex flex-col md:flex-row justify-between w-full gap-12 pb-12 border-b border-zinc-800">
+          {/* Brand Section */}
+          <div className="md:max-w-md">
+            <img alt="QuickShow Logo" className="h-10" src={assets.logo} />
+            <p className="mt-6 text-sm text-zinc-400 leading-relaxed">
+              Your premier destination for booking movie tickets. Experience the
+              best of cinema with QuickShow's seamless booking platform.
             </p>
-    </footer>
-  )
-}
+            <div className="flex items-center gap-3 mt-6">
+              <img
+                src={assets.googlePlay}
+                alt="Get it on Google Play"
+                className="h-11 w-auto border border-zinc-700 hover:border-zinc-600 rounded-lg transition cursor-pointer"
+              />
+              <img
+                src={assets.appStore}
+                alt="Download on App Store"
+                className="h-11 w-auto border border-zinc-700 hover:border-zinc-600 rounded-lg transition cursor-pointer"
+              />
+            </div>
+          </div>
 
-export default Footer
+          {/* Links Section */}
+          <div className="flex items-start gap-16 md:gap-24">
+            <div>
+              <h2 className="font-semibold text-white mb-4">Quick Links</h2>
+              <ul className="text-sm space-y-3">
+                <li>
+                  <a href="/" className="hover:text-primary transition">
+                    Home
+                  </a>
+                </li>
+                <li>
+                  <a href="/movies" className="hover:text-primary transition">
+                    Movies
+                  </a>
+                </li>
+                <li>
+                  <a href="/" className="hover:text-primary transition">
+                    Theaters
+                  </a>
+                </li>
+                <li>
+                  <a href="/" className="hover:text-primary transition">
+                    About Us
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="font-semibold text-white mb-4">Contact</h2>
+              <div className="text-sm space-y-3">
+                <p className="hover:text-primary transition cursor-pointer">
+                  +1-234-567-890
+                </p>
+                <p className="hover:text-primary transition cursor-pointer">
+                  support@quickshow.com
+                </p>
+                <p className="text-zinc-400">Mon-Fri: 9AM - 6PM</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Copyright */}
+        <p className="pt-8 text-center text-sm text-zinc-500">
+          © {new Date().getFullYear()}{" "}
+          <a href="/" className="text-primary hover:underline">
+            QuickShow
+          </a>
+          . All rights reserved.
+        </p>
+      </div>
+    </footer>
+  );
+};
+
+export default Footer;

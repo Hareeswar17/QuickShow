@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme{
@@ -7,14 +7,16 @@
 }
 
 *{
-    font-family: "Outfit", sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     scrollbar-width: thin;
-    scrollbar-color: #787777 #1e1e1e;
+    scrollbar-color: #3f3f46 #18181b;
 }
 
 body{
-    color: white;
-    background-color: #09090B;
+    color: #fafafa;
+    background-color: #0a0a0a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 .no-scrollbar{
@@ -23,9 +25,20 @@ body{
 
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
-    -webkit-appearence: none;
+    -webkit-appearance: none;
 }
 
 ::-webkit-calendar-picker-indicator {
     filter: invert(1);
+}
+
+/* Smooth transitions for interactive elements */
+button, a, .card {
+    transition: all 0.2s ease-in-out;
+}
+
+/* Focus states for accessibility */
+button:focus-visible, a:focus-visible {
+    outline: 2px solid #F84565;
+    outline-offset: 2px;
 }
