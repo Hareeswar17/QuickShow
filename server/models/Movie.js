@@ -14,6 +14,26 @@ const movieSchema = new mongoose.Schema(
         casts: {type: Array, required: true},
         vote_average: {type: Number, required: true},
         runtime: {type: Number, required:true},
+        likesCount: { type: Number, default: 0 },
+        availableLanguages: { type: [String], default: [] },
+        ageRating: { type: String, default: "U/A 13+" },
+        reviewSummary: {
+            avgRating: { type: Number, default: 0 },
+            totalReviews: { type: Number, default: 0 },
+        },
+        reviews: {
+            type: [
+                {
+                    userId: { type: String, required: true },
+                    userName: { type: String, required: true },
+                    rating: { type: Number, required: true, min: 1, max: 5 },
+                    comment: { type: String, default: "" },
+                    createdAt: { type: Date, default: Date.now },
+                    updatedAt: { type: Date, default: Date.now },
+                },
+            ],
+            default: [],
+        },
     }, {timestamps: true}
 );
 

@@ -4,6 +4,12 @@ import { Star } from "lucide-react";
 
 const MovieCard = ({ movie }) => {
   const navigate = useNavigate();
+  const getImageUrl = (path) => {
+    if (!path) return "";
+    return path.startsWith("http")
+      ? path
+      : `https://image.tmdb.org/t/p/w780${path}`;
+  };
 
   return (
     <div className="group flex flex-col bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-700 hover:shadow-xl hover:shadow-black/50 transition-all duration-300 w-full cursor-pointer">
@@ -14,14 +20,16 @@ const MovieCard = ({ movie }) => {
             navigate(`/movies/${movie._id}`);
             scrollTo(0, 0);
           }}
-          src={movie.backdrop_path}
+          src={getImageUrl(movie.backdrop_path)}
           alt={movie.title}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
         />
         {/* Rating Badge */}
         <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 bg-black/80 backdrop-blur-sm rounded-lg text-sm font-medium">
           <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
-          <span className="text-white">{movie.vote_average.toFixed(1)}</span>
+          <span className="text-white">
+            {Number(movie.vote_average || 0).toFixed(1)}
+          </span>
         </div>
       </div>
 
@@ -33,11 +41,11 @@ const MovieCard = ({ movie }) => {
 
         <p className="text-xs text-zinc-400">
           {new Date(movie.release_date).getFullYear()} •{" "}
-          {movie.genres
+          {(movie.genres || [])
             .slice(0, 2)
             .map((genre) => genre.name)
             .join(", ")}{" "}
-          • {movie.runtime}m
+          • {movie.runtime || 0}m
         </p>
 
         {/* Action Button */}

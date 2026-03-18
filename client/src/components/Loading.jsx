@@ -1,7 +1,18 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Film } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 
 const Loading = () => {
+  const { nextUrl } = useParams()
+  const navigate = useNavigate()
+
+  useEffect(()=>{
+    if(nextUrl){
+      setTimeout(()=>{
+        navigate('/' + nextUrl)
+      },8000)
+    }
+  },[])
   return (
     <div className="flex flex-col items-center justify-center gap-4 h-[80vh]">
       <div className="relative">

@@ -9,11 +9,15 @@ import showRouter from './routes/showRoutes.js';
 import bookingRouter from './routes/bookingRoutes.js';
 import adminRoute from './routes/adminRoutes.js';
 import userRoute from './routes/userRoutes.js';
+import { stripeWebhooks } from './controllers/stripeWebhooks.js';
 
 const app = express();
 const port = process.env.PORT || 3000;
 
 await connectDB();
+
+// stripe Webhooks
+app.use('/api/stripe', express.raw({type: 'application/json'}), stripeWebhooks)
 
 app.use(express.json());
 app.use(cors());

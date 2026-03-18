@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { dummyBookingData } from "../assets/assets";
 import Loading from "../components/Loading";
 import { dateFormat } from "../lib/dateFormat";
 import {
   Ticket,
-  Clock,
   MapPin,
   Calendar,
   User,
@@ -12,22 +10,52 @@ import {
   QrCode,
   ChevronDown,
 } from "lucide-react";
+import { useAppContext } from "../context/AppContext";
+import toast from "react-hot-toast";
 
 const MyBookings = () => {
   const currency = import.meta.env.VITE_CURRENCY || "$";
+  const { axios, getToken, user } = useAppContext();
   const [bookings, setBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState("all"); // 'all', 'upcoming', 'past'
   const [expandedTicket, setExpandedTicket] = useState(null);
 
   const getMyBookings = async () => {
-    setBookings(dummyBookingData);
-    setIsLoading(false);
+    try {
+      if (!user) {
+        setBookings([]);
+        setIsLoading(false);
+        return;
+      }
+
+      const { data } = await axios.get("/api/user/bookings", {
+        headers: { Authorization: `Bearer ${await getToken()}` },
+      });
+
+      if (!data.success) {
+        throw new Error(data.message || "Unable to load bookings");
+      }
+
+      setBookings(Array.isArray(data.bookings) ? data.bookings : []);
+    } catch (error) {
+      toast.error(error.message || "Unable to load bookings");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
     getMyBookings();
-  }, []);
+  }, [user]);
+
+  const filteredBookings = bookings.filter((item) => {
+    const showTime = new Date(item.show?.showDateTime || 0).getTime();
+    const now = Date.now();
+    if (filter === "upcoming") return showTime >= now;
+    if (filter === "past") return showTime < now;
+    return true;
+  });
 
   const toggleTicket = (index) => {
     setExpandedTicket(expandedTicket === index ? null : index);
@@ -54,21 +82,32 @@ const MyBookings = () => {
             label="Upcoming"
             active={filter === "upcoming"}
             onClick={() => setFilter("upcoming")}
-            count={bookings.length}
+            count={
+              bookings.filter(
+                (item) =>
+                  new Date(item.show?.showDateTime || 0).getTime() >=
+                  Date.now(),
+              ).length
+            }
           />
           <FilterTab
             label="Past Shows"
             active={filter === "past"}
             onClick={() => setFilter("past")}
-            count={0}
+            count={
+              bookings.filter(
+                (item) =>
+                  new Date(item.show?.showDateTime || 0).getTime() < Date.now(),
+              ).length
+            }
           />
         </div>
 
-        {bookings.length > 0 ? (
+        {filteredBookings.length > 0 ? (
           <div className="space-y-6">
-            {bookings.map((item, index) => (
+            {filteredBookings.map((item, index) => (
               <TicketCard
-                key={index}
+                key={item._id || index}
                 booking={item}
                 currency={currency}
                 isExpanded={expandedTicket === index}
@@ -102,7 +141,43 @@ const FilterTab = ({ label, active, onClick, count }) => (
 
 // Ticket Card Component
 const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
+  const { axios, getToken } = useAppContext();
   const { show, bookedSeats, amount, isPaid } = booking;
+  const seats = Array.isArray(bookedSeats) ? bookedSeats : [];
+  const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false);
+  const getImageUrl = (path) => {
+    if (!path) return "";
+    return path.startsWith("http")
+      ? path
+      : `https://image.tmdb.org/t/p/w500${path}`;
+  };
+
+  const onCompletePayment = async () => {
+    try {
+      setIsRedirectingToPayment(true);
+
+      if (booking.paymentLink) {
+        window.location.href = booking.paymentLink;
+        return;
+      }
+
+      const { data } = await axios.post(
+        `/api/booking/checkout/${booking._id}`,
+        {},
+        { headers: { Authorization: `Bearer ${await getToken()}` } },
+      );
+
+      if (!data.success || !data.url) {
+        throw new Error(data.message || "Unable to create payment link");
+      }
+
+      window.location.href = data.url;
+    } catch (error) {
+      toast.error(error.message || "Unable to continue payment");
+    } finally {
+      setIsRedirectingToPayment(false);
+    }
+  };
 
   return (
     <div className="relative overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-900/50 rounded-2xl border border-zinc-800 hover:border-zinc-700 transition-all group">
@@ -116,8 +191,8 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
             {/* Poster */}
             <div className="relative flex-shrink-0">
               <img
-                src={show.movie.poster_path}
-                alt={show.movie.title}
+                src={getImageUrl(show?.movie?.poster_path)}
+                alt={show?.movie?.title}
                 className="w-28 h-40 object-cover rounded-lg shadow-xl ring-2 ring-zinc-800"
               />
               {isPaid && (
@@ -131,17 +206,17 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
             <div className="flex flex-col justify-between flex-1 min-w-0">
               <div>
                 <h3 className="text-2xl font-bold mb-2 text-white truncate">
-                  {show.movie.title}
+                  {show?.movie?.title || "Movie"}
                 </h3>
                 <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-400 mb-4">
                   <span className="px-2.5 py-1 bg-zinc-800 rounded-md">
                     English
                   </span>
                   <span className="px-2.5 py-1 bg-zinc-800 rounded-md">
-                    {show.movie.runtime} min
+                    {show?.movie?.runtime || 0} min
                   </span>
                   <span className="px-2.5 py-1 bg-primary/20 text-primary rounded-md font-medium">
-                    {show.movie.genres?.[0]?.name || "Action"}
+                    {show?.movie?.genres?.[0]?.name || "Action"}
                   </span>
                 </div>
 
@@ -149,7 +224,7 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
                   <div className="flex items-center gap-2.5 text-zinc-300">
                     <Calendar className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">
-                      {dateFormat(show.showDateTime)}
+                      {show?.showDateTime ? dateFormat(show.showDateTime) : "-"}
                     </span>
                   </div>
                   <div className="flex items-center gap-2.5 text-zinc-300">
@@ -159,7 +234,7 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
                   <div className="flex items-center gap-2.5 text-zinc-300">
                     <User className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">
-                      Seats: {bookedSeats.join(", ")}
+                      Seats: {seats.join(", ") || "-"}
                     </span>
                   </div>
                 </div>
@@ -188,7 +263,7 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
                 {amount}
               </p>
               <p className="text-xs text-zinc-400">
-                {bookedSeats.length} Ticket{bookedSeats.length > 1 ? "s" : ""}
+                {seats.length} Ticket{seats.length > 1 ? "s" : ""}
               </p>
             </div>
 
@@ -202,8 +277,12 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
             {/* Action Buttons */}
             <div className="space-y-2">
               {!isPaid ? (
-                <button className="w-full bg-primary hover:bg-primary-dull text-white py-3 rounded-lg font-medium transition-all shadow-lg hover:shadow-primary/25">
-                  Complete Payment
+                <button
+                  onClick={onCompletePayment}
+                  disabled={isRedirectingToPayment}
+                  className="w-full bg-primary hover:bg-primary-dull disabled:bg-zinc-700 disabled:cursor-not-allowed text-white py-3 rounded-lg font-medium transition-all shadow-lg hover:shadow-primary/25"
+                >
+                  {isRedirectingToPayment ? "Redirecting..." : "Complete Payment"}
                 </button>
               ) : (
                 <button className="w-full bg-zinc-800 hover:bg-zinc-700 text-white py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2 border border-zinc-700">
@@ -230,10 +309,14 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
       {isExpanded && (
         <div className="px-6 lg:px-8 pb-6 pt-2 border-t border-zinc-800 bg-zinc-900/50">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-            <InfoItem label="Booking ID" value="#BK123456789" />
+            <InfoItem label="Booking ID" value={booking._id} />
             <InfoItem
               label="Booking Date"
-              value={new Date().toLocaleDateString()}
+              value={
+                booking.createdAt
+                  ? new Date(booking.createdAt).toLocaleDateString()
+                  : "-"
+              }
             />
             <InfoItem
               label="Payment Status"

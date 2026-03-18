@@ -1,15 +1,43 @@
 import Booking from "../models/Bookings.js";
 import Show from "../models/Show.js";
+import stripe from 'stripe'
+
+const getOrigin = (req) => req.headers.origin || process.env.CLIENT_URL || process.env.FRONTEND_URL;
+
+const createStripeCheckoutSession = async ({ booking, movieTitle, origin }) => {
+    const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
+    const line_items = [{
+        price_data: {
+            currency: 'usd',
+            product_data: {
+                name: movieTitle || 'Movie Ticket'
+            },
+            unit_amount: Math.floor(Number(booking.amount || 0)) * 100
+        },
+        quantity: 1
+    }];
+
+    return stripeInstance.checkout.sessions.create({
+        success_url: `${origin}/loading/my-bookings`,
+        cancel_url: `${origin}/my-bookings`,
+        line_items,
+        mode: 'payment',
+        metadata: {
+            bookingId: booking._id.toString()
+        },
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+    });
+};
 
 // function to check seat availabality
 const checkSeatsAvailability = async (showId, selectedSeats) => {
     try {
         const showData = await Show.findById(showId);
         if (!showData) {
-            return;
+            return false;
         }
         const occupiedSeats = showData.occupiedSeats;
-        const isAnySeatTaken = selectedSeats(seat => occupiedSeats[seat]);
+        const isAnySeatTaken = selectedSeats.some((seat) => occupiedSeats[seat]);
         return !isAnySeatTaken;
     } catch (error) {
         console.log(error.message);
@@ -18,35 +46,60 @@ const checkSeatsAvailability = async (showId, selectedSeats) => {
 };
 
 // Function to book seats
-export const createBooking = async (req, res) => {
+export const createBooking = async (req, res) => { 
     try {
         const { userId } = req.auth();
-        const { showId, selectedSeats } = req.body();
-        const { origin } = req.headers();
+        const { showId, selectedSeats } = req.body;
+        const origin = getOrigin(req);
+
+        if (!showId || !Array.isArray(selectedSeats) || selectedSeats.length === 0) {
+            return res.json({ success: false, message: "showId and selectedSeats are required" });
+        }
+
+        if (!origin) {
+            return res.json({ success: false, message: "Origin not found. Configure CLIENT_URL or FRONTEND_URL." });
+        }
 
         const isAvailable = await checkSeatsAvailability(showId, selectedSeats);
 
         if (!isAvailable) {
             return res.json({ success: false, message: "Selected seats are not available" });
         }
-        const showDetails = await Show.findById(showId).populate('movie');
+        const showData = await Show.findById(showId).populate('movie');
+        if (!showData) {
+            return res.json({ success: false, message: "Show not found" });
+        }
 
-        const Booking = await Booking.create({
+        const booking = await Booking.create({
             user: userId,
             show: showId,
-            amount: showDetails.showPrice * selectedSeats.length,
+            amount: showData.showPrice * selectedSeats.length,
             bookedSeats: selectedSeats
-        })
+        });
 
-        selectedSeats.map((seat) => {
+        selectedSeats.forEach((seat) => {
             showData.occupiedSeats[seat] = userId;
-        })
+        });
 
         showData.markModified('occupiedSeats');
         await showData.save();
         // stripe gateway intitalization
 
-        res.json({ success: true, message: "Booked successfully" });
+        const session = await createStripeCheckoutSession({
+            booking,
+            movieTitle: showData.movie?.title,
+            origin,
+        });
+
+        booking.paymentLink = session.url
+        await booking.save()
+
+        if (!session.url) {
+            return res.json({ success: false, message: "Unable to create payment link" });
+        }
+
+        res.json({ success: true, url: session.url});
+        
     } catch (error) {
         console.log(error.message);
         res.json({success: false, message: error.message});
@@ -55,13 +108,60 @@ export const createBooking = async (req, res) => {
 
 export const getOccupiedSeats = async(req,res) => {
     try {
-        const {showId} = req.params();
-        const {showDetails} = Show.findById(showId);
-        const {occupiedSeats} = Objects.keys(showDetails.occupiedSeats);
+        const { showId } = req.params;
+        const showDetails = await Show.findById(showId);
+        if (!showDetails) {
+            return res.json({ success: false, message: "Show not found" });
+        }
+
+        const occupiedSeats = Object.keys(showDetails.occupiedSeats || {});
 
         res.json({success: true, occupiedSeats});
     } catch (error) {
         console.log(error.message);
         res.json({success: false, message: error.message});
+    }
+}
+
+export const createCheckoutForBooking = async (req, res) => {
+    try {
+        const { userId } = req.auth();
+        const { bookingId } = req.params;
+        const origin = getOrigin(req);
+
+        if (!origin) {
+            return res.json({ success: false, message: "Origin not found. Configure CLIENT_URL or FRONTEND_URL." });
+        }
+
+        const booking = await Booking.findOne({ _id: bookingId, user: userId }).populate({
+            path: 'show',
+            populate: { path: 'movie' },
+        });
+
+        if (!booking) {
+            return res.json({ success: false, message: 'Booking not found' });
+        }
+
+        if (booking.isPaid) {
+            return res.json({ success: false, message: 'Booking is already paid' });
+        }
+
+        const session = await createStripeCheckoutSession({
+            booking,
+            movieTitle: booking.show?.movie?.title,
+            origin,
+        });
+
+        if (!session.url) {
+            return res.json({ success: false, message: 'Unable to create payment link' });
+        }
+
+        booking.paymentLink = session.url;
+        await booking.save();
+
+        res.json({ success: true, url: session.url });
+    } catch (error) {
+        console.log(error.message);
+        res.json({ success: false, message: error.message });
     }
 }

@@ -1,10 +1,12 @@
 import React from "react";
-import { dummyShowsData } from "../assets/assets";
 import MovieCard from "../components/MovieCard";
 import { Film } from "lucide-react";
+import { useAppContext } from "../context/AppContext";
 
 const Movies = () => {
-  return dummyShowsData.length > 0 ? (
+  const { shows } = useAppContext();
+
+  return shows.length > 0 ? (
     <div className="min-h-screen pt-24 pb-20 px-5 md:px-12 lg:px-24">
       <div className="max-w-[1600px] mx-auto">
         {/* Page Header */}
@@ -17,7 +19,7 @@ const Movies = () => {
 
         {/* Movies Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {dummyShowsData.map((movie, index) => (
+          {shows.map((movie, index) => (
             <MovieCard movie={movie} key={movie._id || index} />
           ))}
         </div>

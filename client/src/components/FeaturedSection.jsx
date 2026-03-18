@@ -1,11 +1,12 @@
 import { ArrowRight } from "lucide-react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { dummyShowsData } from "../assets/assets";
 import MovieCard from "./MovieCard";
+import { useAppContext } from "../context/AppContext";
 
 const FeaturedSection = () => {
   const navigate = useNavigate();
+  const { shows } = useAppContext();
 
   return (
     <section className="px-6 md:px-12 lg:px-24 py-20">
@@ -34,7 +35,7 @@ const FeaturedSection = () => {
 
         {/* Movies Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {dummyShowsData.slice(0, 4).map((show) => (
+          {shows.slice(0, 4).map((show) => (
             <MovieCard key={show._id} movie={show} />
           ))}
         </div>
