@@ -6,7 +6,6 @@ import {
   MapPin,
   Calendar,
   User,
-  Download,
   QrCode,
   ChevronDown,
 } from "lucide-react";
@@ -21,7 +20,7 @@ const MyBookings = () => {
   const [filter, setFilter] = useState("all"); // 'all', 'upcoming', 'past'
   const [expandedTicket, setExpandedTicket] = useState(null);
 
-  const getMyBookings = async () => {
+  const getMyBookings = async ({ silent = false } = {}) => {
     try {
       if (!user) {
         setBookings([]);
@@ -39,7 +38,9 @@ const MyBookings = () => {
 
       setBookings(Array.isArray(data.bookings) ? data.bookings : []);
     } catch (error) {
-      toast.error(error.message || "Unable to load bookings");
+      if (!silent) {
+        toast.error(error.message || "Unable to load bookings");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -47,6 +48,12 @@ const MyBookings = () => {
 
   useEffect(() => {
     getMyBookings();
+
+    const intervalId = setInterval(() => {
+      getMyBookings({ silent: true });
+    }, 10000);
+
+    return () => clearInterval(intervalId);
   }, [user]);
 
   const filteredBookings = bookings.filter((item) => {
@@ -112,6 +119,7 @@ const MyBookings = () => {
                 currency={currency}
                 isExpanded={expandedTicket === index}
                 onToggle={() => toggleTicket(index)}
+                onPaymentStatusResolved={() => getMyBookings({ silent: true })}
               />
             ))}
           </div>
@@ -140,10 +148,17 @@ const FilterTab = ({ label, active, onClick, count }) => (
 );
 
 // Ticket Card Component
-const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
+const TicketCard = ({
+  booking,
+  currency,
+  isExpanded,
+  onToggle,
+  onPaymentStatusResolved,
+}) => {
   const { axios, getToken } = useAppContext();
   const { show, bookedSeats, amount, isPaid } = booking;
   const seats = Array.isArray(bookedSeats) ? bookedSeats : [];
+  const [isBookingPaid, setIsBookingPaid] = useState(Boolean(isPaid));
   const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false);
   const getImageUrl = (path) => {
     if (!path) return "";
@@ -156,16 +171,18 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
     try {
       setIsRedirectingToPayment(true);
 
-      if (booking.paymentLink) {
-        window.location.href = booking.paymentLink;
-        return;
-      }
-
       const { data } = await axios.post(
         `/api/booking/checkout/${booking._id}`,
         {},
         { headers: { Authorization: `Bearer ${await getToken()}` } },
       );
+
+      if (data?.isPaid) {
+        toast.success("Booking already completed");
+        setIsBookingPaid(true);
+        onPaymentStatusResolved?.();
+        return;
+      }
 
       if (!data.success || !data.url) {
         throw new Error(data.message || "Unable to create payment link");
@@ -178,6 +195,10 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
       setIsRedirectingToPayment(false);
     }
   };
+
+  useEffect(() => {
+    setIsBookingPaid(Boolean(isPaid));
+  }, [isPaid]);
 
   return (
     <div className="relative overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-900/50 rounded-2xl border border-zinc-800 hover:border-zinc-700 transition-all group">
@@ -276,7 +297,7 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
 
             {/* Action Buttons */}
             <div className="space-y-2">
-              {!isPaid ? (
+              {!isBookingPaid ? (
                 <button
                   onClick={onCompletePayment}
                   disabled={isRedirectingToPayment}
@@ -285,9 +306,11 @@ const TicketCard = ({ booking, currency, isExpanded, onToggle }) => {
                   {isRedirectingToPayment ? "Redirecting..." : "Complete Payment"}
                 </button>
               ) : (
-                <button className="w-full bg-zinc-800 hover:bg-zinc-700 text-white py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2 border border-zinc-700">
-                  <Download className="w-4 h-4" />
-                  Download Ticket
+                <button
+                  disabled
+                  className="w-full bg-green-600/20 text-green-300 py-3 rounded-lg font-medium border border-green-500/40 disabled:cursor-not-allowed"
+                >
+                  Booking Completed
                 </button>
               )}
 

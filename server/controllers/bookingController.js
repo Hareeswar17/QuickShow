@@ -1,8 +1,45 @@
+import { inngest } from "../inngest/index.js";
 import Booking from "../models/Bookings.js";
 import Show from "../models/Show.js";
 import stripe from 'stripe'
 
 const getOrigin = (req) => req.headers.origin || process.env.CLIENT_URL || process.env.FRONTEND_URL;
+
+const extractCheckoutSessionId = (paymentLink = "") => {
+    try {
+        const parsed = new URL(paymentLink);
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        return parts.find((part) => part.startsWith('cs_')) || null;
+    } catch (error) {
+        return null;
+    }
+};
+
+const reconcileBookingPaymentStatus = async (booking, stripeInstance) => {
+    if (!booking || booking.isPaid || !booking.paymentLink) {
+        return booking;
+    }
+
+    const sessionId = extractCheckoutSessionId(booking.paymentLink);
+    if (!sessionId) {
+        return booking;
+    }
+
+    try {
+        const session = await stripeInstance.checkout.sessions.retrieve(sessionId);
+        const isPaidSession = session?.payment_status === 'paid' || session?.status === 'complete';
+
+        if (isPaidSession) {
+            booking.isPaid = true;
+            booking.paymentLink = "";
+            await booking.save();
+        }
+    } catch (error) {
+        console.log(`Stripe reconcile failed for booking ${booking._id}: ${error.message}`);
+    }
+
+    return booking;
+};
 
 const createStripeCheckoutSession = async ({ booking, movieTitle, origin }) => {
     const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
@@ -94,6 +131,14 @@ export const createBooking = async (req, res) => {
         booking.paymentLink = session.url
         await booking.save()
 
+        // run inngest scheduler Function to check payment status after 10 minutes
+        await inngest.send({
+            name: "app/checkpayment",
+            data: {
+                bookingId: booking._id.toString()
+            }
+        });
+        
         if (!session.url) {
             return res.json({ success: false, message: "Unable to create payment link" });
         }
@@ -128,6 +173,7 @@ export const createCheckoutForBooking = async (req, res) => {
         const { userId } = req.auth();
         const { bookingId } = req.params;
         const origin = getOrigin(req);
+        const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
 
         if (!origin) {
             return res.json({ success: false, message: "Origin not found. Configure CLIENT_URL or FRONTEND_URL." });
@@ -142,8 +188,10 @@ export const createCheckoutForBooking = async (req, res) => {
             return res.json({ success: false, message: 'Booking not found' });
         }
 
+        await reconcileBookingPaymentStatus(booking, stripeInstance);
+
         if (booking.isPaid) {
-            return res.json({ success: false, message: 'Booking is already paid' });
+            return res.json({ success: true, isPaid: true, message: 'Booking is already paid' });
         }
 
         const session = await createStripeCheckoutSession({
