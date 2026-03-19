@@ -41,6 +41,9 @@ export const stripeWebhooks = async (request, response)=>{
                     payment_intent: paymentIntent.id
                 })
                 const session = sessionList.data[0];
+                if (!session) {
+                    break;
+                }
                 await markBookingPaid(session?.metadata?.bookingId);
                 break;
             }

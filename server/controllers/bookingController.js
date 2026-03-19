@@ -66,70 +66,115 @@ const createStripeCheckoutSession = async ({ booking, movieTitle, origin }) => {
     });
 };
 
-// function to check seat availabality
-const checkSeatsAvailability = async (showId, selectedSeats) => {
-    try {
-        const showData = await Show.findById(showId);
-        if (!showData) {
-            return false;
-        }
-        const occupiedSeats = showData.occupiedSeats;
-        const isAnySeatTaken = selectedSeats.some((seat) => occupiedSeats[seat]);
-        return !isAnySeatTaken;
-    } catch (error) {
-        console.log(error.message);
-        return false;
+const normalizeSeats = (selectedSeats = []) => {
+    const cleaned = selectedSeats
+        .map((seat) => String(seat).trim().toUpperCase())
+        .filter(Boolean);
+    return [...new Set(cleaned)];
+};
+
+const buildSeatAbsentQuery = (seats = []) => seats.reduce((acc, seat) => {
+    acc[`occupiedSeats.${seat}`] = { $exists: false };
+    return acc;
+}, {});
+
+const buildSeatOwnedQuery = (seats = [], userId) => seats.reduce((acc, seat) => {
+    acc[`occupiedSeats.${seat}`] = userId;
+    return acc;
+}, {});
+
+const buildSeatSet = (seats = [], userId) => seats.reduce((acc, seat) => {
+    acc[`occupiedSeats.${seat}`] = userId;
+    return acc;
+}, {});
+
+const buildSeatUnset = (seats = []) => seats.reduce((acc, seat) => {
+    acc[`occupiedSeats.${seat}`] = "";
+    return acc;
+}, {});
+
+const releaseSeatsForBooking = async ({ showId, seats, userId }) => {
+    if (!showId || !seats?.length) {
+        return;
     }
+
+    await Show.updateOne(
+        { _id: showId, ...buildSeatOwnedQuery(seats, userId) },
+        { $unset: buildSeatUnset(seats) }
+    );
+};
+
+const reserveSeatsAtomically = async ({ showId, seats, userId }) => {
+    if (!showId || !seats?.length) {
+        return null;
+    }
+
+    return Show.findOneAndUpdate(
+        {
+            _id: showId,
+            showDateTime: { $gte: new Date() },
+            ...buildSeatAbsentQuery(seats),
+        },
+        {
+            $set: buildSeatSet(seats, userId),
+        },
+        {
+            new: true,
+        }
+    ).populate('movie');
 };
 
 // Function to book seats
 export const createBooking = async (req, res) => { 
+    let booking = null;
+    let reservedShowData = null;
     try {
         const { userId } = req.auth();
         const { showId, selectedSeats } = req.body;
         const origin = getOrigin(req);
+        const normalizedSeats = normalizeSeats(selectedSeats);
 
-        if (!showId || !Array.isArray(selectedSeats) || selectedSeats.length === 0) {
+        if (!showId || !Array.isArray(selectedSeats) || normalizedSeats.length === 0) {
             return res.json({ success: false, message: "showId and selectedSeats are required" });
+        }
+
+        if (normalizedSeats.length > 5) {
+            return res.json({ success: false, message: "You can only select up to 5 seats" });
         }
 
         if (!origin) {
             return res.json({ success: false, message: "Origin not found. Configure CLIENT_URL or FRONTEND_URL." });
         }
 
-        const isAvailable = await checkSeatsAvailability(showId, selectedSeats);
+        reservedShowData = await reserveSeatsAtomically({
+            showId,
+            seats: normalizedSeats,
+            userId,
+        });
 
-        if (!isAvailable) {
+        if (!reservedShowData) {
             return res.json({ success: false, message: "Selected seats are not available" });
         }
-        const showData = await Show.findById(showId).populate('movie');
-        if (!showData) {
-            return res.json({ success: false, message: "Show not found" });
-        }
 
-        const booking = await Booking.create({
+        booking = await Booking.create({
             user: userId,
             show: showId,
-            amount: showData.showPrice * selectedSeats.length,
-            bookedSeats: selectedSeats
+            amount: reservedShowData.showPrice * normalizedSeats.length,
+            bookedSeats: normalizedSeats
         });
-
-        selectedSeats.forEach((seat) => {
-            showData.occupiedSeats[seat] = userId;
-        });
-
-        showData.markModified('occupiedSeats');
-        await showData.save();
-        // stripe gateway intitalization
 
         const session = await createStripeCheckoutSession({
             booking,
-            movieTitle: showData.movie?.title,
+            movieTitle: reservedShowData.movie?.title,
             origin,
         });
 
-        booking.paymentLink = session.url
-        await booking.save()
+        if (!session.url) {
+            throw new Error("Unable to create payment link");
+        }
+
+        booking.paymentLink = session.url;
+        await booking.save();
 
         // run inngest scheduler Function to check payment status after 10 minutes
         await inngest.send({
@@ -138,14 +183,22 @@ export const createBooking = async (req, res) => {
                 bookingId: booking._id.toString()
             }
         });
-        
-        if (!session.url) {
-            return res.json({ success: false, message: "Unable to create payment link" });
-        }
 
         res.json({ success: true, url: session.url});
         
     } catch (error) {
+        if (booking?._id) {
+            await Booking.findByIdAndDelete(booking._id);
+        }
+
+        if (reservedShowData?._id) {
+            await releaseSeatsForBooking({
+                showId: reservedShowData._id,
+                seats: normalizeSeats(selectedSeats),
+                userId: req.auth()?.userId,
+            });
+        }
+
         console.log(error.message);
         res.json({success: false, message: error.message});
     }
@@ -192,6 +245,10 @@ export const createCheckoutForBooking = async (req, res) => {
 
         if (booking.isPaid) {
             return res.json({ success: true, isPaid: true, message: 'Booking is already paid' });
+        }
+
+        if (!booking.show || new Date(booking.show.showDateTime).getTime() < Date.now()) {
+            return res.json({ success: false, message: 'Show is no longer available for payment' });
         }
 
         const session = await createStripeCheckoutSession({

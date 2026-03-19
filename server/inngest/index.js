@@ -54,9 +54,16 @@ const releaseSeatsAndDeleteBooking = inngest.createFunction(
         await step.run('check-payment-status', async ()=>{
             const bookingId = event.data.bookingId;
             const booking = await Booking.findById(bookingId)
+            if (!booking) {
+                return;
+            }
             // If payment is not paid, release seats and delete booking
             if(!booking.isPaid){
                 const show = await Show.findById(booking.show);
+                if (!show) {
+                    await Booking.findByIdAndDelete(booking._id)
+                    return;
+                }
                 booking.bookedSeats.forEach((seat)=>{
                     delete show.occupiedSeats[seat]
                 });
