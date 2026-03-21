@@ -10,6 +10,7 @@ const movieSchema = new mongoose.Schema(
         release_date: {type: String, required: true},
         original_language: {type: String},
         tagline: {type: String},
+        trailerUrl: { type: String, default: "" },
         genres: {type: Array, required: true},
         casts: {type: Array, required: true},
         vote_average: {type: Number, required: true},

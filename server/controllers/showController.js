@@ -48,6 +48,24 @@ const isFeaturedMovieCacheValid = () => {
     return Date.now() - featuredMovieCache.cachedAt < FEATURED_MOVIE_REFRESH_INTERVAL_MS;
 };
 
+const pickTrailerUrl = (videos = []) => {
+    if (!Array.isArray(videos) || videos.length === 0) {
+        return "";
+    }
+
+    const youtubeVideos = videos.filter((video) => video?.site === "YouTube" && video?.key);
+    if (!youtubeVideos.length) {
+        return "";
+    }
+
+    const officialTrailer = youtubeVideos.find((video) => video.type === "Trailer" && video.official);
+    const trailer = officialTrailer
+        || youtubeVideos.find((video) => video.type === "Trailer")
+        || youtubeVideos[0];
+
+    return trailer?.key ? `https://www.youtube.com/watch?v=${trailer.key}` : "";
+};
+
 export const getNowPlayingMovies = async (req, res)=>{
     try {
         const { data } = await tmdbGetWithRetry('https://api.themoviedb.org/3/movie/now_playing', {
@@ -83,16 +101,20 @@ export const addShow = async (req, res)=>{
         let movie = await Movie.findById(movieId)
         if(!movie){
             console.log('Fetching TMDB movie details', { movieId: tmdbId });
-            const [movieDetailsResponse, movieCreditResponse] = await Promise.all([
+            const [movieDetailsResponse, movieCreditResponse, movieVideosResponse] = await Promise.all([
                 tmdbGetWithRetry(`https://api.themoviedb.org/3/movie/${tmdbId}`, {
                     headers: createTmdbHeaders(),
                 }),
                 tmdbGetWithRetry(`https://api.themoviedb.org/3/movie/${tmdbId}/credits`, {
                     headers: createTmdbHeaders(),
                 }),
+                tmdbGetWithRetry(`https://api.themoviedb.org/3/movie/${tmdbId}/videos`, {
+                    headers: createTmdbHeaders(),
+                }),
             ]);
             const movieApiData = movieDetailsResponse.data;
             const movieCreditsData = movieCreditResponse.data;
+            const movieVideosData = movieVideosResponse.data;
 
             const movieDetails = {
                 _id: movieId,
@@ -100,6 +122,7 @@ export const addShow = async (req, res)=>{
                 overview: movieApiData.overview,
                 poster_path: movieApiData.poster_path,
                 backdrop_path: movieApiData.backdrop_path,
+                trailerUrl: pickTrailerUrl(movieVideosData?.results),
                 genres: movieApiData.genres,
                 casts: movieCreditsData.cast,
                 release_date: movieApiData.release_date,
