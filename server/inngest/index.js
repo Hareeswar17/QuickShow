@@ -2,6 +2,7 @@ import { Inngest } from "inngest";
 import User from "../models/User.js";
 import Booking from "../models/Bookings.js";
 import Show from "../models/Show.js";
+import sendEmail from "../configs/nodeMailer.js";
 
 export const inngest = new Inngest({ id: "movie-ticket-booking" });
 
@@ -75,4 +76,54 @@ const releaseSeatsAndDeleteBooking = inngest.createFunction(
     }
 )
 
-export const functions = [syncUserCreation,syncUserDeletion,syncUserUpdation,releaseSeatsAndDeleteBooking];
+const sendBookingConfirmationEmail = inngest.createFunction(
+    {id: "send-booking-confirmation-email"},
+    {event: "app/show.booked"},
+    async ({ event })=>{
+        const { bookingId } = event.data;
+        
+        const booking = await Booking.findById(bookingId).populate({
+            path: 'show',
+            populate: {path: "movie", model: "movie"}
+        }).populate('user');
+
+        if (!booking || !booking.user || !booking.show || !booking.show.movie) {
+            return;
+        }
+
+        const showDate = booking.show.showDateTime
+            ? new Date(booking.show.showDateTime).toLocaleString()
+            : 'TBD';
+        const seats = Array.isArray(booking.bookedSeats)
+            ? booking.bookedSeats.join(', ')
+            : 'N/A';
+
+        await sendEmail({
+            to: booking.user.email,
+            subject: `Payment Confirmation: "${booking.show.movie.title}" booked!`,
+            body: `
+                <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+                    <h2 style="margin-bottom: 8px;">Booking Confirmed</h2>
+                    <p>Hi ${booking.user.name || 'there'},</p>
+                    <p>Your payment was successful and your tickets are now confirmed.</p>
+                    <div style="background:#f3f4f6; border-radius:8px; padding:12px 16px; margin:16px 0;">
+                        <p style="margin:4px 0;"><strong>Movie:</strong> ${booking.show.movie.title}</p>
+                        <p style="margin:4px 0;"><strong>Date & Time:</strong> ${showDate}</p>
+                        <p style="margin:4px 0;"><strong>Seats:</strong> ${seats}</p>
+                        <p style="margin:4px 0;"><strong>Amount Paid:</strong> $${Number(booking.amount || 0).toFixed(2)}</p>
+                        <p style="margin:4px 0;"><strong>Booking ID:</strong> ${booking._id}</p>
+                    </div>
+                    <p>Enjoy your show.</p>
+                    <p style="margin-top: 20px;">QuickShow Team</p>
+                </div>
+            `,
+        });
+});
+
+export const functions = [
+    syncUserCreation,
+    syncUserDeletion,
+    syncUserUpdation,
+    releaseSeatsAndDeleteBooking,
+    sendBookingConfirmationEmail,
+];

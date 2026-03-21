@@ -2,6 +2,7 @@ import { inngest } from "../inngest/index.js";
 import Booking from "../models/Bookings.js";
 import Show from "../models/Show.js";
 import stripe from 'stripe'
+import mongoose from 'mongoose';
 
 const getOrigin = (req) => req.headers.origin || process.env.CLIENT_URL || process.env.FRONTEND_URL;
 
@@ -93,18 +94,19 @@ const buildSeatUnset = (seats = []) => seats.reduce((acc, seat) => {
     return acc;
 }, {});
 
-const releaseSeatsForBooking = async ({ showId, seats, userId }) => {
+const releaseSeatsForBooking = async ({ showId, seats, userId, session }) => {
     if (!showId || !seats?.length) {
         return;
     }
 
     await Show.updateOne(
         { _id: showId, ...buildSeatOwnedQuery(seats, userId) },
-        { $unset: buildSeatUnset(seats) }
+        { $unset: buildSeatUnset(seats) },
+        session ? { session } : {}
     );
 };
 
-const reserveSeatsAtomically = async ({ showId, seats, userId }) => {
+const reserveSeatsAtomically = async ({ showId, seats, userId, session }) => {
     if (!showId || !seats?.length) {
         return null;
     }
@@ -120,19 +122,26 @@ const reserveSeatsAtomically = async ({ showId, seats, userId }) => {
         },
         {
             new: true,
+            session,
         }
-    ).populate('movie');
+    );
 };
 
 // Function to book seats
 export const createBooking = async (req, res) => { 
     let booking = null;
     let reservedShowData = null;
+    let showWithMovie = null;
+    let writeSession = null;
+    let userId = null;
+    let showId = null;
+    let selectedSeats = [];
+    let normalizedSeats = [];
     try {
-        const { userId } = req.auth();
-        const { showId, selectedSeats } = req.body;
+        userId = req.auth()?.userId;
+        ({ showId, selectedSeats } = req.body);
         const origin = getOrigin(req);
-        const normalizedSeats = normalizeSeats(selectedSeats);
+        normalizedSeats = normalizeSeats(selectedSeats);
 
         if (!showId || !Array.isArray(selectedSeats) || normalizedSeats.length === 0) {
             return res.json({ success: false, message: "showId and selectedSeats are required" });
@@ -146,26 +155,36 @@ export const createBooking = async (req, res) => {
             return res.json({ success: false, message: "Origin not found. Configure CLIENT_URL or FRONTEND_URL." });
         }
 
-        reservedShowData = await reserveSeatsAtomically({
-            showId,
-            seats: normalizedSeats,
-            userId,
+        writeSession = await mongoose.startSession();
+        await writeSession.withTransaction(async () => {
+            reservedShowData = await reserveSeatsAtomically({
+                showId,
+                seats: normalizedSeats,
+                userId,
+                session: writeSession,
+            });
+
+            if (!reservedShowData) {
+                throw new Error("Selected seats are not available");
+            }
+
+            const [createdBooking] = await Booking.create([
+                {
+                    user: userId,
+                    show: showId,
+                    amount: reservedShowData.showPrice * normalizedSeats.length,
+                    bookedSeats: normalizedSeats,
+                },
+            ], { session: writeSession });
+
+            booking = createdBooking;
         });
 
-        if (!reservedShowData) {
-            return res.json({ success: false, message: "Selected seats are not available" });
-        }
-
-        booking = await Booking.create({
-            user: userId,
-            show: showId,
-            amount: reservedShowData.showPrice * normalizedSeats.length,
-            bookedSeats: normalizedSeats
-        });
+        showWithMovie = await Show.findById(showId).populate('movie');
 
         const session = await createStripeCheckoutSession({
             booking,
-            movieTitle: reservedShowData.movie?.title,
+            movieTitle: showWithMovie?.movie?.title,
             origin,
         });
 
@@ -176,31 +195,63 @@ export const createBooking = async (req, res) => {
         booking.paymentLink = session.url;
         await booking.save();
 
-        // run inngest scheduler Function to check payment status after 10 minutes
         await inngest.send({
             name: "app/checkpayment",
-            data: {
-                bookingId: booking._id.toString()
-            }
+            data: { bookingId: booking._id.toString() },
         });
 
-        res.json({ success: true, url: session.url});
-        
+        return res.json({ success: true, bookingId: booking._id, url: session.url });
     } catch (error) {
-        if (booking?._id) {
-            await Booking.findByIdAndDelete(booking._id);
+        if (booking?._id && showId && userId && normalizedSeats.length) {
+            const cleanupSession = await mongoose.startSession();
+            try {
+                await cleanupSession.withTransaction(async () => {
+                    await Booking.deleteOne({ _id: booking._id, user: userId, isPaid: false }, { session: cleanupSession });
+                    await releaseSeatsForBooking({
+                        showId,
+                        seats: normalizedSeats,
+                        userId,
+                        session: cleanupSession,
+                    });
+                });
+            } finally {
+                await cleanupSession.endSession();
+            }
         }
 
-        if (reservedShowData?._id) {
-            await releaseSeatsForBooking({
-                showId: reservedShowData._id,
-                seats: normalizeSeats(selectedSeats),
-                userId: req.auth()?.userId,
-            });
+        if (error.message === "Selected seats are not available") {
+            return res.json({ success: false, message: error.message });
         }
 
         console.log(error.message);
-        res.json({success: false, message: error.message});
+        return res.json({success: false, message: error.message});
+    } finally {
+        if (writeSession) {
+            await writeSession.endSession();
+        }
+    }
+}
+
+export const getBookingPaymentStatus = async (req, res) => {
+    try {
+        const { userId } = req.auth();
+        const { bookingId } = req.params;
+        const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
+
+        const booking = await Booking.findOne({ _id: bookingId, user: userId });
+        if (!booking) {
+            return res.json({ success: false, message: "Booking not found" });
+        }
+
+        await reconcileBookingPaymentStatus(booking, stripeInstance);
+
+        return res.json({
+            success: true,
+            isPaid: Boolean(booking.isPaid),
+        });
+    } catch (error) {
+        console.log(error.message);
+        res.json({ success: false, message: error.message });
     }
 }
 

@@ -160,6 +160,7 @@ const TicketCard = ({
   const seats = Array.isArray(bookedSeats) ? bookedSeats : [];
   const [isBookingPaid, setIsBookingPaid] = useState(Boolean(isPaid));
   const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false);
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const getImageUrl = (path) => {
     if (!path) return "";
     return path.startsWith("http")
@@ -196,6 +197,31 @@ const TicketCard = ({
     }
   };
 
+  const onRefreshPaymentStatus = async () => {
+    try {
+      setIsRefreshingStatus(true);
+      const { data } = await axios.get(`/api/booking/status/${booking._id}`, {
+        headers: { Authorization: `Bearer ${await getToken()}` },
+      });
+
+      if (!data.success) {
+        throw new Error(data.message || "Unable to refresh status");
+      }
+
+      setIsBookingPaid(Boolean(data.isPaid));
+      if (data.isPaid) {
+        toast.success("Payment confirmed");
+        onPaymentStatusResolved?.();
+      } else {
+        toast("Payment is still pending");
+      }
+    } catch (error) {
+      toast.error(error.message || "Unable to refresh status");
+    } finally {
+      setIsRefreshingStatus(false);
+    }
+  };
+
   useEffect(() => {
     setIsBookingPaid(Boolean(isPaid));
   }, [isPaid]);
@@ -216,7 +242,7 @@ const TicketCard = ({
                 alt={show?.movie?.title}
                 className="w-28 h-40 object-cover rounded-lg shadow-xl ring-2 ring-zinc-800"
               />
-              {isPaid && (
+              {isBookingPaid && (
                 <div className="absolute -top-2 -right-2 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full shadow-lg">
                   PAID
                 </div>
@@ -298,13 +324,24 @@ const TicketCard = ({
             {/* Action Buttons */}
             <div className="space-y-2">
               {!isBookingPaid ? (
-                <button
-                  onClick={onCompletePayment}
-                  disabled={isRedirectingToPayment}
-                  className="w-full bg-primary hover:bg-primary-dull disabled:bg-zinc-700 disabled:cursor-not-allowed text-white py-3 rounded-lg font-medium transition-all shadow-lg hover:shadow-primary/25"
-                >
-                  {isRedirectingToPayment ? "Redirecting..." : "Complete Payment"}
-                </button>
+                <>
+                  <button
+                    onClick={onCompletePayment}
+                    disabled={isRedirectingToPayment || isRefreshingStatus}
+                    className="w-full bg-primary hover:bg-primary-dull disabled:bg-zinc-700 disabled:cursor-not-allowed text-white py-3 rounded-lg font-medium transition-all shadow-lg hover:shadow-primary/25"
+                  >
+                    {isRedirectingToPayment
+                      ? "Redirecting..."
+                      : "Complete Payment"}
+                  </button>
+                  <button
+                    onClick={onRefreshPaymentStatus}
+                    disabled={isRefreshingStatus || isRedirectingToPayment}
+                    className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:bg-zinc-700 disabled:cursor-not-allowed text-zinc-200 py-2.5 rounded-lg text-sm font-medium transition-all border border-zinc-700"
+                  >
+                    {isRefreshingStatus ? "Checking..." : "Refresh Status"}
+                  </button>
+                </>
               ) : (
                 <button
                   disabled
@@ -343,8 +380,8 @@ const TicketCard = ({
             />
             <InfoItem
               label="Payment Status"
-              value={isPaid ? "Completed" : "Pending"}
-              status={isPaid}
+              value={isBookingPaid ? "Completed" : "Pending"}
+              status={isBookingPaid}
             />
             <InfoItem label="Theater" value="QuickShow Cinemas" />
             <InfoItem label="Screen" value="Screen 3" />
