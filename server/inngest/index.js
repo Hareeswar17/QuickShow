@@ -7,8 +7,7 @@ import sendEmail from "../configs/nodeMailer.js";
 export const inngest = new Inngest({ id: "movie-ticket-booking" });
 
 const syncUserCreation = inngest.createFunction(
-    { id: 'sync-user-from-clerk' },
-    { event: 'clerk/user.created' },
+    { id: 'sync-user-from-clerk', triggers: [{ event: 'clerk/user.created' }] },
     async ({ event }) => {
         const {id, first_name, last_name, email_addresses, image_url} = event.data
         const userData = {
@@ -22,8 +21,7 @@ const syncUserCreation = inngest.createFunction(
 )
 
 const syncUserDeletion = inngest.createFunction(
-    { id: 'delete-user-with-clerk' },
-    { event: 'clerk/user.deleted' },
+    { id: 'delete-user-with-clerk', triggers: [{ event: 'clerk/user.deleted' }] },
     async ({ event })=>{
         const {id} = event.data
         await User.findByIdAndDelete(id)
@@ -31,8 +29,7 @@ const syncUserDeletion = inngest.createFunction(
 )
 
 const syncUserUpdation = inngest.createFunction(
-    { id: 'update-user-from-clerk' },
-    { event: 'clerk/user.updated' },
+    { id: 'update-user-from-clerk', triggers: [{ event: 'clerk/user.updated' }] },
     async ({event})=>{
         const {id, first_name, last_name, email_addresses, image_url} = event.data
         const updatedData = {
@@ -47,8 +44,7 @@ const syncUserUpdation = inngest.createFunction(
 )
 
 const releaseSeatsAndDeleteBooking = inngest.createFunction(
-    {id: 'release-seats-delete-booking'},
-    {event: "app/checkpayment"},
+    {id: 'release-seats-delete-booking', triggers: [{ event: "app/checkpayment" }]},
     async ({ event, step })=>{
         const tenMinutesLater = new Date(Date.now() + 10*60*1000);
         await step.sleepUntil('wait-for-10-minutes', tenMinutesLater);
@@ -77,8 +73,7 @@ const releaseSeatsAndDeleteBooking = inngest.createFunction(
 )
 
 const sendBookingConfirmationEmail = inngest.createFunction(
-    {id: "send-booking-confirmation-email"},
-    {event: "app/show.booked"},
+    {id: "send-booking-confirmation-email", triggers: [{ event: "app/show.booked" }]},
     async ({ event })=>{
         const { bookingId } = event.data;
         
@@ -121,8 +116,7 @@ const sendBookingConfirmationEmail = inngest.createFunction(
 });
 
 const sendBookingReminders = inngest.createFunction(
-    { id: "send-booking-reminders" },
-    { event: "app/show.booked" },
+    { id: "send-booking-reminders", triggers: [{ event: "app/show.booked" }] },
     async ({ event, step }) => {
         const { bookingId } = event.data;
 

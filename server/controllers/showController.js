@@ -187,8 +187,9 @@ export const getShows = async (req,res) =>{
         const uniqueMovies = new Map();
         // Group shows by movie to get unique movies with their show details
         shows.forEach(show => {
-            if (show.movie && !uniqueMovies.has(show.movie._id)) {
-                uniqueMovies.set(show.movie._id, {
+            const movieId = show.movie?._id?.toString();
+            if (movieId && !uniqueMovies.has(movieId)) {
+                uniqueMovies.set(movieId, {
                     ...show.movie.toObject(),
                     hasShows: true,
                     nextShow: show.showDateTime
