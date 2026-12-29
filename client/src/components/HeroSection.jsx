@@ -1,7 +1,7 @@
 import { CalendarIcon, ClockIcon, Play, ThumbsUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 
 const HeroSection = () => {
   const navigate = useNavigate();

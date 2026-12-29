@@ -15,7 +15,7 @@ import Dashboard from "./pages/admin/Dashboard";
 import AddShows from "./pages/admin/AddShows";
 import ListBookings from "./pages/admin/ListBookings";
 import ListShows from "./pages/admin/ListShows";
-import { useAppContext } from "./context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 import { SignIn } from "@clerk/clerk-react";
 
 const App = () => {

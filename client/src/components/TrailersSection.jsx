@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { PlayCircle } from "lucide-react";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 
 const TrailersSection = () => {
   const { shows } = useAppContext();

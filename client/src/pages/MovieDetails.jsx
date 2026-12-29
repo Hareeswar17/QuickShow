@@ -4,7 +4,7 @@ import { PlayCircle, Star, ThumbsUp } from "lucide-react";
 import DateSelect from "../components/DateSelect";
 import Loading from "../components/Loading";
 import MovieCard from "../components/MovieCard";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 import toast from "react-hot-toast";
 
 const MovieDetails = () => {
