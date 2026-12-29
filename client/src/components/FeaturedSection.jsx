@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import MovieCard from "./MovieCard";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 
 const FeaturedSection = () => {
   const navigate = useNavigate();

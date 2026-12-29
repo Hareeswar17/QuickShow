@@ -1,7 +1,7 @@
 import React from "react";
 import MovieCard from "../components/MovieCard";
 import { Heart } from "lucide-react";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 
 const Favorite = () => {
   const { favoriteMovies } = useAppContext();

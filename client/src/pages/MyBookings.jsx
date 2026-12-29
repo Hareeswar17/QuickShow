@@ -9,7 +9,7 @@ import {
   QrCode,
   ChevronDown,
 } from "lucide-react";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 import toast from "react-hot-toast";
 
 const MyBookings = () => {

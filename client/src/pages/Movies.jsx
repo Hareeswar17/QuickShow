@@ -1,7 +1,7 @@
 import React from "react";
 import MovieCard from "../components/MovieCard";
 import { Film } from "lucide-react";
-import { useAppContext } from "../context/AppContext";
+import { useAppContext } from "../context/AppContext.js";
 
 const Movies = () => {
   const { shows } = useAppContext();
