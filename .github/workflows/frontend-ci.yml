@@ -18,7 +18,7 @@ jobs:
             working-directory: ./client
     steps:
         - name: Checkout repository
-          uses: actions/checout@v4
+          uses: actions/checkout@v4
 
         - name: Setup Node.js
           uses: actions/setup-node@v4
